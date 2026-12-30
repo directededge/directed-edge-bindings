@@ -47,14 +47,15 @@ module DirectedEdge
     # @param [String] password Directed Edge password
     # @param [Hash] options
     # @option options [String] :host ('webservices.directededge.com')
-    # @option options [Integer] :port (80)
+    # @option options [String] :protocol ('https')
+    # @option options [Integer] :port (443, or 80 for http)
     # @option options [Integer] :timeout (10) Timeout in seconds
 
     def initialize(name, password, options = {})
       @name = name
-      protocol = options[:protocol] || 'http'
+      protocol = options[:protocol] || ENV['DIRECTEDEDGE_PROTOCOL'] || 'https'
       host = options[:host] || ENV['DIRECTEDEDGE_HOST'] || 'webservices.directededge.com'
-      port = options[:port] || ENV['DIRECTEDEDGE_PORT'] || 80
+      port = options[:port] || ENV['DIRECTEDEDGE_PORT'] || (protocol == 'https' ? 443 : 80)
       url = "#{protocol}://#{CGI.escape(name)}:#{CGI.escape(password)}@#{host}:#{port}" +
         "/api/v1/#{name}"
       options[:timeout] ||= 10
@@ -84,7 +85,7 @@ module DirectedEdge
 
     def export(filename)
       uri = URI(@resource.url)
-      Net::HTTP.start(uri.host, uri.port) do |http|
+      Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
         request = Net::HTTP::Get.new(uri.request_uri)
         request.basic_auth(uri.user, uri.password)
         http.request(request) do |response|
